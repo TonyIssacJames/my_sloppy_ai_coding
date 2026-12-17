@@ -21,6 +21,9 @@
       <button id="search-button" type="submit">Search</button>
     </form>
 
+    <!-- F9: use the device's location instead of typing a city -->
+    <button id="location-button" type="button" class="location-button">📍 Use my location</button>
+
     <!-- Loading and error messages appear here (F4) -->
     <p id="status" class="status" role="status" aria-live="polite" hidden></p>
 
@@ -41,6 +44,13 @@
       <!-- F5: what to wear, each item with an icon -->
       <h3 class="section-title">What to wear</h3>
       <ul id="outfit" class="outfit"></ul>
+
+      <!-- F10: hour-by-hour rain chance for the rest of today -->
+      <div id="hourly-section">
+        <h3 class="section-title">Rain for the rest of today</h3>
+        <p id="rain-summary" class="rain-summary"></p>
+        <ol id="hourly-rain" class="hourly"></ol>
+      </div>
 
       <h3 class="section-title">Right now</h3>
 

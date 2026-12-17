@@ -83,6 +83,63 @@ header h1 {
   cursor: wait;
 }
 
+/* ----- "Use my location" button (F9): quieter than Search ----- */
+.location-button {
+  margin-top: 10px;
+  padding: 6px 12px;
+  font-size: 0.95rem;
+  color: var(--accent-dark);
+  background: transparent;
+  border: 2px solid #c9d8e6;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.location-button:hover {
+  border-color: var(--accent);
+}
+
+.location-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* ----- Hour-by-hour rain (F10): a strip you can scroll sideways ----- */
+.rain-summary {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+
+.hourly {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0 0 6px;
+  list-style: none;
+  overflow-x: auto;
+}
+
+.hourly li {
+  flex: 0 0 auto;
+  min-width: 3.6em;
+  padding: 6px 4px;
+  text-align: center;
+  font-size: 0.85rem;
+  background: var(--bg);
+  border-radius: 10px;
+}
+
+/* Hours where rain is likely are shown in blue */
+.hourly li.likely {
+  color: #fff;
+  background: var(--accent);
+}
+
+.hourly-chance {
+  display: block;
+  font-weight: 700;
+}
+
 /* ----- Loading and error messages ----- */
 .status {
   margin: 16px 0 0;

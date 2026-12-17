@@ -2,7 +2,7 @@
 
 Weather Buddy is a beginner's first web app. Type a city and see today's weather, what to wear, and whether to take an umbrella or a raincoat.
 
-**Status:** V1 and V2 built and tested in the browser (2026-12-18). V3 not started. Update this line whenever a version is finished.
+**Status:** V1, V2 and V3 built and tested in the browser (2026-12-18). All PRD features done. Update this line whenever a version is finished.
 
 ## Read these first
 Each fact lives in one file. This file covers only **how** to build. It doesn't repeat the other two.
@@ -24,6 +24,8 @@ These are the PRD's critical tech rules, repeated because this file is always lo
 When `index.html` is double-clicked, it opens as `file://`. So:
 - load `app.js` with an ordinary `<script src="app.js"></script>`, not `type="module"`, because modules are blocked over `file://`;
 - don't `fetch()` local files; keep all data tables inside `app.js`.
+- **Remembering (F8):** use `localStorage`, wrapped in `try`/`catch`, because some browsers block it. If it fails, the app still works; it just doesn't remember. Store only the keys in `STORAGE_KEYS` in `app.js`, never coordinates.
+- **Location (F9):** use `navigator.geolocation`. Whether a browser allows it for a file opened by double-click hasn't been confirmed, so every failure must end in a friendly message.
 
 ## Open-Meteo API details
 The PRD's Data section says what data is used. This section says where to get it.
@@ -36,7 +38,9 @@ The PRD's Data section says what data is used. This section says where to get it
 2. **Forecast:** `https://api.open-meteo.com/v1/forecast?latitude=..&longitude=..&timezone=auto&forecast_days=7` with:
    - `current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,weather_code`
    - `daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,uv_index_max`
+   - `hourly=precipitation_probability` (F10)
 - The "feels like" value is the `apparent_temperature` field.
+- **Rest of today (F10):** with `timezone=auto`, `current.time` and `hourly.time` are both in the city's local time (e.g. `"2026-12-18T14:15"`). Keep the hourly entries on the same date whose hour is at or after the current hour. Comparing the text directly works, so no `Date` maths is needed.
 - Today's chance of rain is the first entry (index 0) of `daily.precipitation_probability_max`.
 - Always request °C and km/h (the defaults). Do the °F conversion in the app, so switching units never re-fetches data.
 - To show a temperature, convert from the exact value first, then round to a whole number. Never convert a number that has already been rounded.

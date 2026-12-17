@@ -1,4 +1,4 @@
-// Weather Buddy — Version 2 (F1 to F7 in PRD.md)
+// Weather Buddy — Version 3 (F1 to F10 in PRD.md)
 // Plain JavaScript, no libraries. It works when index.html is opened by double-click.
 
 // =====================================================================
@@ -120,7 +120,19 @@ const MESSAGES = {
   notInCountry: (city, country) => `Hmm, I couldn't find "${city}" in ${country}. Check the spelling, or try another name for the city (for example: Bengaluru instead of Bangalore).`,
   offline:     "I can't reach the internet. Please check your connection and try again.",
   serviceDown: "The weather service isn't answering right now. Please try again in a minute.",
-  loading:     "Loading…"
+  loading:     "Loading…",
+  // F9: messages for "Use my location"
+  locating:            "Finding your location…",
+  locationUnsupported: "This browser can't share your location. Please type a city instead.",
+  locationDenied:      "Location access was blocked. Allow it in your browser settings, or type a city instead.",
+  locationFailed:      "I couldn't work out where you are. Please try again, or type a city instead."
+};
+
+// F8: names under which the browser remembers your choices (localStorage).
+// Only the typed city and the unit are saved, never your location (PRD: no personal data).
+const STORAGE_KEYS = {
+  lastCity: "weatherBuddy.lastCity",
+  unit:     "weatherBuddy.unit"
 };
 
 const GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search";
@@ -223,12 +235,37 @@ async function findCity(searchText) {
   };
 }
 
-// F2 and F6: get the weather for a place. Asks for °C and km/h (Open-Meteo's defaults).
+// F9: ask the browser where the device is. The browser asks the user for permission first.
+// getCurrentPosition uses "callbacks", so it is wrapped in a Promise to allow "await".
+function findMyLocation() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(new WeatherError("locationUnsupported", "navigator.geolocation is missing"));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (position) => resolve({
+        label: "📍 Your location", // Open-Meteo can't turn coordinates into a town name
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude
+      }),
+      (problem) => {
+        // problem.code 1 means the user (or the browser) said no
+        const kind = problem.code === 1 ? "locationDenied" : "locationFailed";
+        reject(new WeatherError(kind, problem.message));
+      },
+      { timeout: 10000, maximumAge: 10 * 60 * 1000 } // give up after 10 s; a 10-minute-old fix is fine
+    );
+  });
+}
+
+// F2, F6 and F10: get the weather for a place. Asks for °C and km/h (Open-Meteo's defaults).
 async function getWeather(latitude, longitude) {
   const url = `${FORECAST_URL}?latitude=${latitude}&longitude=${longitude}` +
     "&timezone=auto&forecast_days=7" +
     "&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,weather_code" +
-    "&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,uv_index_max";
+    "&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,uv_index_max" +
+    "&hourly=precipitation_probability";
   const data = await fetchJson(url);
 
   // If the parts we rely on are missing, treat it as the service misbehaving.
@@ -317,6 +354,41 @@ function pickOutfit(conditions) {
   return outfit;
 }
 
+// F10: the rain chance for each hour left today, in the city's own time.
+// Open-Meteo gives times like "2026-12-18T15:00" in the city's time zone, and
+// current.time is "now" in the same zone, so plain text comparison works.
+function getRestOfTodayRain(weather) {
+  if (!weather.hourly || !Array.isArray(weather.hourly.time)) return [];
+  const nowTime = weather.current.time;       // e.g. "2026-12-18T14:15"
+  const today = nowTime.slice(0, 10);         // "2026-12-18"
+  const thisHour = nowTime.slice(0, 13);      // "2026-12-18T14"
+  const hours = [];
+  weather.hourly.time.forEach((time, i) => {
+    if (time.slice(0, 10) === today && time.slice(0, 13) >= thisHour) {
+      hours.push({ time, chance: weather.hourly.precipitation_probability[i] });
+    }
+  });
+  return hours;
+}
+
+// "2026-12-18T15:00" -> "3 pm"
+function hourLabel(isoTime) {
+  const hour = Number(isoTime.slice(11, 13));
+  const suffix = hour < 12 ? "am" : "pm";
+  const hour12 = hour % 12 === 0 ? 12 : hour % 12;
+  return `${hour12} ${suffix}`;
+}
+
+// F10: one summary line, using the same "likely" threshold as the umbrella rule.
+function pickRainSummary(hours) {
+  // Don't guess "unlikely" when Open-Meteo sent no numbers at all.
+  if (hours.every((h) => isMissing(h.chance))) return "🤷 No hourly rain forecast available";
+  const firstWet = hours.find((h) => !isMissing(h.chance) && h.chance >= OUTFIT_THRESHOLDS.rainChanceAtLeast);
+  if (!firstWet) return "🌤️ Rain unlikely for the rest of today";
+  if (firstWet === hours[0]) return "🌧️ Rain likely now";
+  return `🌧️ Rain likely from ${hourLabel(firstWet.time)}`;
+}
+
 // Look up the words and emoji for a weather code, with a fallback for unknown codes.
 function describeWeather(code) {
   return WEATHER_CODES[code] || { text: "Unknown conditions", emoji: "🌡️" };
@@ -366,8 +438,33 @@ function showError(error) {
   if (error.kind === "notFound")          message = MESSAGES.notFound(error.city);
   else if (error.kind === "notInCountry") message = MESSAGES.notInCountry(error.searchCity, error.searchCountry);
   else if (error.kind === "offline")      message = MESSAGES.offline;
+  else if (error.kind === "locationUnsupported") message = MESSAGES.locationUnsupported;
+  else if (error.kind === "locationDenied")      message = MESSAGES.locationDenied;
+  else if (error.kind === "locationFailed")      message = MESSAGES.locationFailed;
 
   showStatus(message, true);
+}
+
+// F10: summary line plus one small box per hour ("Now", "3 pm", ...).
+function showHourlyRain(weather) {
+  const hours = getRestOfTodayRain(weather);
+  $("hourly-section").hidden = hours.length === 0; // nothing to show (e.g. data missing)
+  if (hours.length === 0) return;
+
+  $("rain-summary").textContent = pickRainSummary(hours);
+  const list = $("hourly-rain");
+  list.textContent = "";
+  hours.forEach((h, i) => {
+    const li = document.createElement("li");
+    const likely = !isMissing(h.chance) && h.chance >= OUTFIT_THRESHOLDS.rainChanceAtLeast;
+    li.classList.toggle("likely", likely);
+    li.textContent = i === 0 ? "Now" : hourLabel(h.time);
+    const chance = document.createElement("span");
+    chance.className = "hourly-chance";
+    chance.textContent = isMissing(h.chance) ? "–" : `${h.chance}%`;
+    li.append(chance);
+    list.append(li);
+  });
 }
 
 // F5: one chip per item, icon first, then the name.
@@ -429,6 +526,7 @@ function render() {
   $("place").textContent = label;
   $("rain-advice").textContent = pickRainAdvice(conditions);
   showOutfit(pickOutfit(conditions));
+  showHourlyRain(weather);
 
   $("condition-emoji").textContent = description.emoji;
   $("condition-text").textContent = description.text;
@@ -455,17 +553,62 @@ function setUnit(unit) {
     button.classList.toggle("active", isActive);
     button.setAttribute("aria-pressed", String(isActive));
   }
+  saveSetting(STORAGE_KEYS.unit, unit); // F8: remember the choice
   render();
 }
 
 // ---------------------------------------------------------------------
-// The search: runs when you press Enter or click Search
+// Remembering choices (F8)
 // ---------------------------------------------------------------------
 
-async function handleSearch(event) {
-  event.preventDefault(); // stop the form from reloading the page
+// localStorage keeps small bits of text in this browser between visits.
+// Some browsers block it (e.g. strict privacy modes), so failures are ignored:
+// the app still works, it just won't remember.
+function saveSetting(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch (problem) {
+    console.warn("Couldn't save a setting:", problem);
+  }
+}
 
-  const cityName = $("city-input").value.trim();
+function loadSetting(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch (problem) {
+    console.warn("Couldn't read a setting:", problem);
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------
+// Looking up the weather: shared by Search and "Use my location"
+// ---------------------------------------------------------------------
+
+// findPlace is a function that returns { label, latitude, longitude }:
+// either findCity (typed text) or findMyLocation (the device's position).
+async function lookUpWeather(findPlace, waitingMessage) {
+  const buttons = [$("search-button"), $("location-button")];
+  buttons.forEach((b) => { b.disabled = true; }); // one lookup at a time
+  showStatus(waitingMessage, false);
+
+  try {
+    const place = await findPlace();
+    showStatus(MESSAGES.loading, false);
+    const weather = await getWeather(place.latitude, place.longitude);
+    lastResult = { label: place.label, weather };
+    render();
+    return true;
+  } catch (error) {
+    showError(error);
+    return false;
+  } finally {
+    buttons.forEach((b) => { b.disabled = false; });
+  }
+}
+
+// Runs when you press Enter or click Search.
+async function searchCity(cityName) {
   // Also catches text like ", India" where the city part is missing.
   if (splitCityAndCountry(cityName).city === "") {
     $("result").hidden = true;
@@ -473,23 +616,40 @@ async function handleSearch(event) {
     return;
   }
 
-  const button = $("search-button");
-  button.disabled = true; // prevents a second search starting while this one runs
-  showStatus(MESSAGES.loading, false);
+  const found = await lookUpWeather(async () => {
+    try {
+      return await findCity(cityName);
+    } catch (error) {
+      error.city = cityName; // lets the "not found" message repeat what was typed
+      throw error;
+    }
+  }, MESSAGES.loading);
 
-  try {
-    const place = await findCity(cityName);
-    const weather = await getWeather(place.latitude, place.longitude);
-    lastResult = { label: place.label, weather };
-    render();
-  } catch (error) {
-    error.city = cityName; // lets the "not found" message repeat what was typed
-    showError(error);
-  } finally {
-    button.disabled = false;
+  if (found) saveSetting(STORAGE_KEYS.lastCity, cityName); // F8: remember it for next time
+}
+
+function handleSearch(event) {
+  event.preventDefault(); // stop the form from reloading the page
+  searchCity($("city-input").value.trim());
+}
+
+// F9: runs when you click "Use my location"
+function handleLocation() {
+  lookUpWeather(findMyLocation, MESSAGES.locating);
+}
+
+// F8: when the page opens, bring back the last unit and city.
+function restoreLastVisit() {
+  if (loadSetting(STORAGE_KEYS.unit) === "F") setUnit("F");
+  const lastCity = loadSetting(STORAGE_KEYS.lastCity);
+  if (lastCity) {
+    $("city-input").value = lastCity;
+    searchCity(lastCity);
   }
 }
 
 $("search-form").addEventListener("submit", handleSearch);
+$("location-button").addEventListener("click", handleLocation);
 $("unit-c").addEventListener("click", () => setUnit("C"));
 $("unit-f").addEventListener("click", () => setUnit("F"));
+restoreLastVisit();

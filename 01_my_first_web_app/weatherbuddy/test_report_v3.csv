@@ -1,0 +1,18 @@
+﻿version,test_date,test_id,test,method,result,details
+V3,2026-12-18,F8a,Remember last city,Searched London then reloaded the page,PASS,"London came back by itself after reload, with weather loaded"
+V3,2026-12-18,F8b,Remember unit,"Searched Madrid, Spain, switched to °F, reloaded",PASS,"Madrid, Spain reloaded in °F (44 °F; forecast in °F; °F button active)"
+V3,2026-12-18,F8c,Failed search is not remembered,Searched Xyzqwerty after Madrid,PASS,"Saved city stayed ""Madrid, Spain"""
+V3,2026-12-18,F8d,No personal data stored,Checked browser storage after using my location,PASS,"Only weatherBuddy.lastCity and weatherBuddy.unit are stored; no coordinates"
+V3,2026-12-18,F9a,Use my location - allowed,Simulated location (London coordinates),PASS,"Shows ""📍 Your location"" with weather, outfit and forecast"
+V3,2026-12-18,F9b,Use my location - blocked,Simulated permission denied,PASS,"Friendly ""Location access was blocked…"" message"
+V3,2026-12-18,F9c,Use my location - timeout,Simulated timeout,PASS,"Friendly ""I couldn't work out where you are…"" message"
+V3,2026-12-18,F9d,Use my location - unsupported,Simulated browser without location,PASS,"Friendly ""This browser can't share your location…"" message"
+V3,2026-12-18,F9e,Use my location - real device,Not run (needs a real browser permission prompt),NOT TESTED,Owner to check in Chrome or Edge; behaviour when opened by double-click (file://) not confirmed
+V3,2026-12-18,F10a,Hours start at the city's local time,Real searches: Tokyo and London,PASS,"Tokyo (4:30 am local) starts Now, 5 am … 11 pm; London (7:30 pm) starts Now, 8 pm … 11 pm"
+V3,2026-12-18,F10b,Summary line,Rule check with made-up values,PASS,"Rain from 3 pm gives ""Rain likely from 3 pm""; 40 % in the current hour gives ""Rain likely now""; all below 40 % gives ""Rain unlikely…"""
+V3,2026-12-18,F10c,Hour labels,Rule check,PASS,"00:00 = 12 am; 09:00 = 9 am; 12:00 = 12 pm; 23:00 = 11 pm"
+V3,2026-12-18,F10d,Late night / missing data,Rule check with made-up values,PASS,"At 23:40 only the 11 pm hour is shown; no hourly data hides the section; all-missing values say ""No hourly rain forecast available"" (bug found and fixed during testing)"
+V3,2026-12-18,regress,V1/V2 features still work,Real searches and °F switch,PASS,"Search, City Country, outfit, 7-day forecast and °C/°F all still work; no script errors in the console"
+V3,2026-12-18,extra-1,Phone-sized screen,Browser at 375 x 812,PASS,"Location button and hourly strip fit; the strip scrolls sideways when there are many hours"
+V3,2026-12-18,known-1,Umbrella vs rest-of-day rain,"Real search: Madrid, Spain in the evening",KNOWN ISSUE,"Says ""Take an umbrella"" (today's max 100 %, all before 8 am) but also ""Rain unlikely for the rest of today"": the umbrella rule counts hours that have already passed"
+V3,2026-12-18,1,Open by double-clicking index.html,Not run (the test browser cannot load local scripts),NOT TESTED,Owner to check in Chrome or Edge

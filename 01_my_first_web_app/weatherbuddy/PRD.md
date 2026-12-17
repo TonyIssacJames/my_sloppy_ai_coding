@@ -23,9 +23,9 @@ Type a city and Weather Buddy shows today's weather and tells you what to wear a
 - **F7** °C / °F switch. °C is the default, and every temperature on the page changes when you switch.
 
 **Version 3 — nice extras**
-- **F8** Remember the last city searched and the °C/°F choice, so they are there the next time the page opens.
-- **F9** "Use my location" button.
-- **F10** Hour-by-hour rain chance for the rest of today ("Rain likely from 3 pm").
+- **F8** Remember the last city searched and the °C/°F choice, so they are there the next time the page opens. Only a successful typed search is remembered. Your location is never saved.
+- **F9** "Use my location" button. The card is labelled "📍 Your location", because Open-Meteo can't turn coordinates into a town name. If location is blocked or unavailable, a friendly message suggests typing a city instead.
+- **F10** Hour-by-hour rain chance for the rest of today, in the city's own time, with a summary line ("Rain likely from 3 pm", "Rain likely now" or "Rain unlikely for the rest of today"). "Likely" means 40% or more, the same threshold as the umbrella rule.
 
 ## Data
 - Source: **Open-Meteo**, free with no API key.
@@ -63,3 +63,6 @@ Type a city and Weather Buddy shows today's weather and tells you what to wear a
 7. *(V2)* Flip °C → °F: every temperature on the page converts (20 °C shows as 68 °F). Flip back and the original values return.
 8. *(V2)* The outfit follows `OUTFIT_RULES.md`. Feels like 3 °C shows 🧥 warm coat and 🧣 scarf. Feels like 27 °C shows 👕 T-shirt, 🩳 shorts and 👟 trainers. A 60% rain chance with 40 km/h wind shows a raincoat, not an umbrella. Check these live with a cold and a hot city, or ask the agent to test the rules with made-up weather values.
 9. Search **San Jose, USA**: it shows San Jose, United States. **San Jose, Costa Rica** shows the Costa Rican city. **Bengaluru, India** shows India. **Bangalore, India** shows a friendly "couldn't find it in India" message, because Open-Meteo only knows "Bangalore" as a town in Pakistan.
+10. *(V3)* Search **Madrid, Spain**, switch to °F and close the page. Reopen it: Madrid shows again in °F.
+11. *(V3)* Click **Use my location** and allow it: the weather for "📍 Your location" appears. Click again and block it: a friendly message appears, and nothing about your location is saved.
+12. *(V3)* Search **Tokyo**: the hourly rain boxes start at Tokyo's current local hour ("Now") and end at 11 pm, and hours of 40% or more are highlighted.
