@@ -18,7 +18,7 @@ Type a city and Weather Buddy shows today's weather and tells you what to wear a
 - **F4** Friendly errors: plain messages for a misspelled or unknown city, no internet, or the weather service being down. The page never goes blank.
 
 **Version 2 — the full daily helper**
-- **F5** Outfit advice for a man, based on the feels-like temperature, rain and wind, with an icon next to each item (for example 👕 T-shirt, 🧥 jacket, 🧣 scarf, 🕶️ sunglasses).
+- **F5** Outfit advice for a man, with an icon next to each item (for example 👕 T-shirt, 🧥 jacket, 🧣 scarf, 🕶️ sunglasses). The base outfit comes from the feels-like temperature, in 6 bands from below 0 °C to 25 °C and above. Add-ons are then added for rain (chance of 40% or more), strong wind (over 30 km/h), snow and high UV. The exact bands, thresholds and items are in `OUTFIT_RULES.md`.
 - **F6** 7-day forecast: one row or card per day with the day name, a weather icon, the low and the high.
 - **F7** °C / °F switch. °C is the default, and every temperature on the page changes when you switch.
 
@@ -30,7 +30,8 @@ Type a city and Weather Buddy shows today's weather and tells you what to wear a
 ## Data
 - Source: **Open-Meteo**, free with no API key.
   - Geocoding API turns a city name into latitude and longitude. When several cities share the name, use the first match and show its country (e.g. "Paris, France").
-  - Forecast API gives current temperature, feels-like (apparent) temperature, humidity, wind, weather code, today's rain probability, and daily highs and lows for 7 days.
+  - Forecast API gives the current temperature, feels-like (apparent) temperature, humidity, wind speed and gusts, and weather code. For each of the 7 days it gives the high, low, weather code, rain probability and UV index.
+- "Feels like" is not calculated by the app. It is Open-Meteo's apparent temperature, which adjusts the air temperature for wind and humidity.
 - Weather codes are turned into words and icons by a small lookup table inside the app.
 - No accounts and no stored personal data. V3 saves only the city and unit choice in the browser.
 
@@ -60,4 +61,4 @@ Type a city and Weather Buddy shows today's weather and tells you what to wear a
 5. Turn off Wi-Fi and search: a friendly "check your internet connection" message appears.
 6. *(V2)* A 7-day forecast shows 7 days, each with a low and a high, and they match Open-Meteo's own website to within 1°.
 7. *(V2)* Flip °C → °F: every temperature on the page converts (20 °C shows as 68 °F). Flip back and the original values return.
-8. *(V2)* Search a cold city (e.g. Oslo in winter) and then a hot one (e.g. Dubai): the outfit advice and icons change sensibly, from a coat and scarf to a T-shirt and sunglasses.
+8. *(V2)* The outfit follows `OUTFIT_RULES.md`. Feels like 3 °C shows 🧥 warm coat and 🧣 scarf. Feels like 27 °C shows 👕 T-shirt, 🩳 shorts and 👟 trainers. A 60% rain chance with 40 km/h wind shows a raincoat, not an umbrella. Check these live with a cold and a hot city, or ask the agent to test the rules with made-up weather values.
