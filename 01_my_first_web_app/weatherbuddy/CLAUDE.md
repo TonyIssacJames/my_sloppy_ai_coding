@@ -1,6 +1,8 @@
-# CLAUDE.md — Weather Buddy
+# My first weather app
 
 Weather Buddy is a beginner's first web app. Type a city and see today's weather, what to wear, and whether to take an umbrella or a raincoat.
+
+**Status:** V1 not started. Update this line whenever a version is finished.
 
 ## Read these first
 - `PRD.md` sets what to build: features F1 to F10, split into V1, V2 and V3, plus the "Done when" tests. It is the source of truth for scope.
@@ -23,13 +25,17 @@ Weather Buddy is a beginner's first web app. Type a city and see today's weather
 
 ## Data: Open-Meteo (free, no API key)
 1. **Geocoding:** `https://geocoding-api.open-meteo.com/v1/search?name=<city>&count=1`. Use the first result and show "City, Country".
+   - Encode the city name with `encodeURIComponent`, so names like "São Paulo" and "New York" work.
+   - An unknown city is **not** reported as an error. The reply simply has no `results` list, so check for that and show the "city not found" message.
 2. **Forecast:** `https://api.open-meteo.com/v1/forecast?latitude=..&longitude=..&timezone=auto` with:
    - `current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,weather_code`
    - `daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,uv_index_max`
    - add `&forecast_days=7`
 - Always request °C and km/h (the defaults). Do the °F conversion in the app, so switching units never re-fetches data.
+- To show a temperature, convert from the exact value first, then round to a whole number. Never convert a number that has already been rounded.
 - "Feels like" is `apparent_temperature`. Don't calculate it ourselves.
 - Turn weather codes into words and emoji with one lookup table in `app.js`.
+- "Snow" in `OUTFIT_RULES.md` means weather codes 71–77 and 85–86.
 
 ## Code style
 - Put the outfit thresholds and items in one clearly labelled table near the top of `app.js`, so `OUTFIT_RULES.md` can be mirrored by editing numbers only.
@@ -38,12 +44,7 @@ Weather Buddy is a beginner's first web app. Type a city and see today's weather
 - Use `async`/`await` with `try`/`catch` around every network call.
 
 ## Errors (F4)
-Never leave a blank page or show a raw error to the user. Show a friendly message for each of these:
-- a city that can't be found;
-- no internet connection;
-- Open-Meteo being down or returning an unexpected response.
-
-Log the technical details to the console only.
+Follow F4 in `PRD.md`. Show the user only friendly messages, and log the technical details to the console. Remember that "city not found" has to be detected from the missing `results` list (see Data).
 
 ## Testing
 - Use the "Done when" list in `PRD.md` as the test plan.
