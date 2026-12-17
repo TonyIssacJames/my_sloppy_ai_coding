@@ -1,0 +1,14 @@
+﻿version,test_date,test_id,test,method,result,details
+V1,2026-12-18,1,Open by double-clicking index.html,Not run (the test browser cannot load local scripts),NOT TESTED,Owner to check by hand: double-click index.html and search a city
+V1,2026-12-18,2,Search London,Real search in browser (local test server),PASS,"Showed London, United Kingdom; 10 °C, feels like 7 °C; humidity 80 %; wind 16 km/h (gusts 34); rain chance 31 %"
+V1,2026-12-18,3a,Rain advice - rainy city,Real search: São Paulo,PASS,"Rain chance 100 %, light wind: ""Take an umbrella"""
+V1,2026-12-18,3b,Rain advice - dry city,Real search: New York,PASS,"Rain chance 0 %: ""No rain gear needed today"""
+V1,2026-12-18,3c,Rain rule - raincoat,Rule check with made-up values,PASS,"60 % rain, 40 km/h wind: ""Wear a raincoat"""
+V1,2026-12-18,3d,Rain rule - boundaries,Rule check with made-up values,PASS,"40 % rain with calm wind gives umbrella; 39 % gives no rain gear; gusts of 31 km/h alone trigger raincoat"
+V1,2026-12-18,4,Search Xyzqwerty,Real search in browser,PASS,"Friendly ""couldn't find that city"" message; next search worked normally"
+V1,2026-12-18,5,No internet,Simulated (network calls forced to fail),PASS,"Friendly ""check your connection"" message; Wi-Fi was not actually turned off"
+V1,2026-12-18,extra-1,Weather service down,Simulated (error 500 and broken reply),PASS,"Friendly ""service isn't answering"" message"
+V1,2026-12-18,extra-2,Empty search box,Real use in browser,PASS,"""Please type a city name first."""
+V1,2026-12-18,extra-3,City name with accent or space,Real searches: São Paulo and New York,PASS,Both found correctly
+V1,2026-12-18,extra-4,Phone-sized screen,Browser at 375 x 812,PASS,Layout fits; nothing cut off
+V1,2026-12-18,extra-5,Console errors,Read browser console,PASS,Only the app's own deliberate error logs; no crashes
