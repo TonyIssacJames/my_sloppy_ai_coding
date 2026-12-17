@@ -12,10 +12,10 @@ Type a city and Weather Buddy shows today's weather and tells you what to wear a
 ## Features
 
 **Version 1 — the smallest useful app**
-- **F1** City search: type a city name and press Enter or click Search.
+- **F1** City search: type a city name, or "City, Country" (e.g. "San Jose, USA"), and press Enter or click Search. With a country, only a city in that country is shown.
 - **F2** Current weather: condition (e.g. "Light rain"), temperature, feels-like temperature, humidity, wind speed and today's chance of rain.
 - **F3** Rain advice: one clear line, such as "Take an umbrella", "Wear a raincoat" (rain plus strong wind) or "No rain gear needed".
-- **F4** Friendly errors: plain messages for a misspelled or unknown city, no internet, or the weather service being down. The page never goes blank.
+- **F4** Friendly errors: plain messages for a misspelled or unknown city, a city not found in the country typed, no internet, or the weather service being down. The "not found" message suggests checking the spelling or typing just the city name. The page never goes blank.
 
 **Version 2 — the full daily helper**
 - **F5** Outfit advice for a man, with an icon next to each item (for example 👕 T-shirt, 🧥 jacket, 🧣 scarf, 🕶️ sunglasses). The base outfit comes from the feels-like temperature, in 6 bands from below 0 °C to 25 °C and above. Add-ons are then added for rain (chance of 40% or more), strong wind (over 30 km/h), snow and high UV. The exact bands, thresholds and items are in `OUTFIT_RULES.md`.
@@ -62,3 +62,4 @@ Type a city and Weather Buddy shows today's weather and tells you what to wear a
 6. *(V2)* A 7-day forecast shows 7 days, each with a low and a high, and they match Open-Meteo's own website to within 1°.
 7. *(V2)* Flip °C → °F: every temperature on the page converts (20 °C shows as 68 °F). Flip back and the original values return.
 8. *(V2)* The outfit follows `OUTFIT_RULES.md`. Feels like 3 °C shows 🧥 warm coat and 🧣 scarf. Feels like 27 °C shows 👕 T-shirt, 🩳 shorts and 👟 trainers. A 60% rain chance with 40 km/h wind shows a raincoat, not an umbrella. Check these live with a cold and a hot city, or ask the agent to test the rules with made-up weather values.
+9. Search **San Jose, USA**: it shows San Jose, United States. **San Jose, Costa Rica** shows the Costa Rican city. **Bengaluru, India** shows India. **Bangalore, India** shows a friendly "couldn't find it in India" message, because Open-Meteo only knows "Bangalore" as a town in Pakistan.

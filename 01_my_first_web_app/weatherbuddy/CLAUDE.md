@@ -27,7 +27,10 @@ When `index.html` is double-clicked, it opens as `file://`. So:
 
 ## Open-Meteo API details
 The PRD's Data section says what data is used. This section says where to get it.
-1. **Geocoding:** `https://geocoding-api.open-meteo.com/v1/search?name=<city>&count=1`
+1. **Geocoding:** `https://geocoding-api.open-meteo.com/v1/search?name=<city>&count=10`
+   - The search only understands a city name. For "City, Country", search the text before the first comma, and treat the text after the last comma as the country.
+   - Ask for 10 matches. With a country, pick the first match whose `country` or `country_code` equals it (ignoring case), or whose code matches the nickname table in `app.js` ("USA" → `us`, "UK" → `gb`). If none matches, show "not found in that country". Never show a city from another country. Without a country, use the first match.
+   - The search is fuzzy, so it may return a near-match with a different name ("test" → "Blukbuk, Indonesia"). Always show the found city and country, so the user can see what was matched.
    - Encode the city name with `encodeURIComponent`, so names like "São Paulo" and "New York" work.
    - An unknown city is **not** reported as an error. The reply simply has no `results` list, so check for that and show the "city not found" message.
 2. **Forecast:** `https://api.open-meteo.com/v1/forecast?latitude=..&longitude=..&timezone=auto&forecast_days=7` with:

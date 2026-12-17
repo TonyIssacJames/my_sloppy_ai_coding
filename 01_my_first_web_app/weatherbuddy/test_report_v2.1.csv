@@ -1,0 +1,15 @@
+﻿version,test_date,test_id,test,method,result,details
+V2.1,2026-12-18,9a,San Jose USA,Real search in browser (local test server),PASS,"Shows San Jose, United States"
+V2.1,2026-12-18,9b,San Jose Costa Rica,Real search in browser,PASS,"Shows San José, Costa Rica"
+V2.1,2026-12-18,9c,San Jose Philippines,Real search in browser,PASS,"Shows San Jose, Philippines"
+V2.1,2026-12-18,9d,Bengaluru India,Real search in browser,PASS,"Shows Bengaluru, India"
+V2.1,2026-12-18,9e,Bangalore India,Real search in browser,PASS,"Friendly ""couldn't find Bangalore in India"" message suggesting Bengaluru (Open-Meteo only knows Bangalore Town, Pakistan)"
+V2.1,2026-12-18,9f,Country written differently,Real searches: London UK / London England / Madrid ES / Madrid Spain / Paris France,PASS,"All found the right city in the right country"
+V2.1,2026-12-18,9g,Three parts,Real search: Portland Oregon USA,PASS,"Shows Portland, United States (the middle part, the state, is ignored)"
+V2.1,2026-12-18,9h,Unknown country,Real search: Madrid Narnia,PASS,"Friendly ""couldn't find Madrid in Narnia"" message"
+V2.1,2026-12-18,9i,Country but no city,"Typed: , India",PASS,"""Please type a city name first."""
+V2.1,2026-12-18,9j,Misspelling,Real search: Mandrid,PASS,"Friendly message with the new tip ""try just the city name (for example: Madrid)"""
+V2.1,2026-12-18,9k,No country (unchanged),Real searches: San Jose / London / Xyzqwerty,PASS,"San Jose, United States; London, United Kingdom; Xyzqwerty gives the not-found message"
+V2.1,2026-12-18,known-1,State instead of country,Real search: Paris Texas,KNOWN LIMIT,"Shows ""couldn't find Paris in Texas"": only countries are understood after the comma, not states"
+V2.1,2026-12-18,known-2,Fuzzy match,Real search: test,KNOWN LIMIT,"Shows Blukbuk, Indonesia: Open-Meteo returns its closest guess when no name matches"
+V2.1,2026-12-18,1,Open by double-clicking index.html,Not run (the test browser cannot load local scripts),NOT TESTED,Owner to check in Chrome or Edge

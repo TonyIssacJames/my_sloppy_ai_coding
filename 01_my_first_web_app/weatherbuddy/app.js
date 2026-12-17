@@ -98,11 +98,26 @@ const WEATHER_CODES = {
 };
 
 // =====================================================================
+// COUNTRY NICKNAMES (F1): common ways people type a country, mapped to the
+// two-letter code Open-Meteo uses. Full names ("India") and codes ("in") already
+// work without being listed here. Add more nicknames if you need them.
+// =====================================================================
+const COUNTRY_NICKNAMES = {
+  "usa": "us", "u.s.": "us", "u.s.a.": "us", "america": "us",
+  "united states of america": "us",
+  "uk": "gb", "u.k.": "gb", "britain": "gb", "great britain": "gb",
+  "england": "gb", "scotland": "gb", "wales": "gb", "northern ireland": "gb",
+  "uae": "ae", "emirates": "ae",
+  "holland": "nl", "south korea": "kr", "korea": "kr", "russia": "ru"
+};
+
+// =====================================================================
 // FRIENDLY MESSAGES (F4): the only error text the user ever sees.
 // =====================================================================
 const MESSAGES = {
   empty:       "Please type a city name first.",
-  notFound:    (city) => `Hmm, I couldn't find a city called "${city}". Check the spelling and try again.`,
+  notFound:    (city) => `Hmm, I couldn't find a city called "${city}". Check the spelling, or try just the city name (for example: Madrid).`,
+  notInCountry: (city, country) => `Hmm, I couldn't find "${city}" in ${country}. Check the spelling, or try another name for the city (for example: Bengaluru instead of Bangalore).`,
   offline:     "I can't reach the internet. Please check your connection and try again.",
   serviceDown: "The weather service isn't answering right now. Please try again in a minute.",
   loading:     "Loading…"
@@ -123,7 +138,7 @@ const $ = (id) => document.getElementById(id);
 class WeatherError extends Error {
   constructor(kind, details) {
     super(details || kind);
-    this.kind = kind; // "notFound", "offline" or "serviceDown"
+    this.kind = kind; // "notFound", "notInCountry", "offline" or "serviceDown"
   }
 }
 
@@ -154,18 +169,53 @@ async function fetchJson(url) {
   }
 }
 
-// F1: turn a city name into a place with coordinates.
-async function findCity(cityName) {
+// F1: split what was typed into a city and an optional country.
+// Open-Meteo's search only understands city names, so "San Jose, USA" must be split.
+// The city is the part before the first comma; the country is the part after the last
+// comma, so "Portland, Oregon, USA" gives "Portland" and "USA".
+function splitCityAndCountry(text) {
+  const parts = text.split(",").map((part) => part.trim());
+  const city = parts[0];
+  const country = parts.length > 1 ? parts[parts.length - 1] : "";
+  return { city, country };
+}
+
+// Does an Open-Meteo result belong to the country that was typed?
+// Accepts the full name ("India"), the code ("IN") or a nickname ("USA").
+function isInCountry(place, typedCountry) {
+  const typed = typedCountry.toLowerCase();
+  const code = (place.country_code || "").toLowerCase();
+  return typed === (place.country || "").toLowerCase() ||
+         typed === code ||
+         COUNTRY_NICKNAMES[typed] === code;
+}
+
+// F1: turn "City" or "City, Country" into a place with coordinates.
+async function findCity(searchText) {
+  const { city, country } = splitCityAndCountry(searchText);
+
   // encodeURIComponent makes names like "São Paulo" or "New York" safe to put in a URL.
-  const url = `${GEOCODING_URL}?name=${encodeURIComponent(cityName)}&count=1&language=en&format=json`;
+  // We ask for 10 matches because many cities share a name (San Jose is in the USA,
+  // Costa Rica and the Philippines), and the typed country tells us which one is meant.
+  const url = `${GEOCODING_URL}?name=${encodeURIComponent(city)}&count=10&language=en&format=json`;
   const data = await fetchJson(url);
 
   // Open-Meteo doesn't report "not found" as an error: the reply just has no "results" list.
   if (!data.results || data.results.length === 0) {
-    throw new WeatherError("notFound", `No results for "${cityName}"`);
+    throw new WeatherError("notFound", `No results for "${city}"`);
   }
 
-  const place = data.results[0];
+  let place = data.results[0]; // no country typed: the best match comes first
+  if (country) {
+    place = data.results.find((result) => isInCountry(result, country));
+    if (!place) {
+      // Never show a city from the wrong country: say so instead.
+      const error = new WeatherError("notInCountry", `No "${city}" in "${country}"`);
+      error.searchCity = city;
+      error.searchCountry = country;
+      throw error;
+    }
+  }
   return {
     label: place.country ? `${place.name}, ${place.country}` : place.name,
     latitude: place.latitude,
@@ -313,8 +363,9 @@ function showError(error) {
   $("result").hidden = true;
 
   let message = MESSAGES.serviceDown; // safe default for anything unexpected
-  if (error.kind === "notFound")     message = MESSAGES.notFound(error.city);
-  else if (error.kind === "offline") message = MESSAGES.offline;
+  if (error.kind === "notFound")          message = MESSAGES.notFound(error.city);
+  else if (error.kind === "notInCountry") message = MESSAGES.notInCountry(error.searchCity, error.searchCountry);
+  else if (error.kind === "offline")      message = MESSAGES.offline;
 
   showStatus(message, true);
 }
@@ -415,7 +466,8 @@ async function handleSearch(event) {
   event.preventDefault(); // stop the form from reloading the page
 
   const cityName = $("city-input").value.trim();
-  if (cityName === "") {
+  // Also catches text like ", India" where the city part is missing.
+  if (splitCityAndCountry(cityName).city === "") {
     $("result").hidden = true;
     showStatus(MESSAGES.empty, true);
     return;
