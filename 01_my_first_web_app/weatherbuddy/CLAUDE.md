@@ -2,7 +2,7 @@
 
 Weather Buddy is a beginner's first web app. Type a city and see today's weather, what to wear, and whether to take an umbrella or a raincoat.
 
-**Status:** V1 not started. Update this line whenever a version is finished.
+**Status:** V1 built and tested in the browser (2026-12-18). V2 not started. Update this line whenever a version is finished.
 
 ## Read these first
 Each fact lives in one file. This file covers only **how** to build. It doesn't repeat the other two.
