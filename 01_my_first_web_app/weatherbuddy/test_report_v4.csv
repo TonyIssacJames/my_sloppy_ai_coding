@@ -1,0 +1,18 @@
+﻿version,test_date,test_id,test,method,result,details
+V4,2026-12-18,13a,Typo - Pares,Real search in browser (local test server),PASS,"Shows Paris, Île-de-France Region, France (flag) with ""No exact match"" note; choices: Pare (Indonesia), Pares (Antigua and Barbuda), Arês (Brazil). Took about 3.5 s"
+V4,2026-12-18,13b,Typo - Mandrid,Real search,PASS,"Madrid, Spain with note; choices: Madrid in Colombia, Mexico, Philippines"
+V4,2026-12-18,13c,Typo - Tokio / Londn / Bengalure,Real searches,PASS,"Tokyo, Japan; London, England, United Kingdom; Bengaluru, Karnataka, India; each with note"
+V4,2026-12-18,13d,Missing space - SanJose / Lasvegas,Real searches,PASS,"San Jose, California, United States and Las Vegas, Nevada, United States; no note (only a space was missing); other countries offered as choices"
+V4,2026-12-18,13e,Old names - Bangalore / Bombay,Real searches,PASS,"Bangalore gives Bengaluru, India; Bombay gives Mumbai, India; both with note"
+V4,2026-12-18,9,"Bangalore, India",Real search,PASS,"Bengaluru, Karnataka, India with note (was a not-found message before V4)"
+V4,2026-12-18,14,Click another choice,"Clicked Pares, Antigua and Barbuda after searching Pares",PASS,"Weather for Pares, Antigua and Barbuda shown (27 °C); search box and saved city updated; no extra city search"
+V4,2026-12-18,15,Nothing close - Xyzqwerty,Real search,PASS,"Friendly ""couldn't find … or anything close to it"" message"
+V4,2026-12-18,15b,Unknown country,"Real search: Madrid, Narnia",PASS,Friendly not-found-in-Narnia message
+V4,2026-12-18,16,Flag and country on every city,Checked the result card and choices,PASS,"Every city and choice shows a flag picture and the country name; flag pictures loaded from flagcdn.com"
+V4,2026-12-18,16b,Exact searches unchanged,Real searches: London / Paris / San Jose,PASS,"No note; no extra requests (about 0.2 s); other places with the same name offered as choices (e.g. Paris, Texas)"
+V4,2026-12-18,regress,Earlier features,"Simulated offline, location; unit switch; saved city",PASS,"Offline message still shown (also for typos); Your location shows with no flag and no choices; °C/°F works; saved city is the corrected one (e.g. Madrid, Spain)"
+V4,2026-12-18,extra-1,Phone-sized screen,Browser at 375 x 812,PASS,"Note and choices wrap neatly; flags line up with the text"
+V4,2026-12-18,known-1,Fuzzy nonsense - test,Real search,KNOWN LIMIT,"Shows Tét, Hungary with a ""No exact match"" note: the closest real name, clearly labelled"
+V4,2026-12-18,known-2,"State instead of country - Paris, Texas",Real search,KNOWN LIMIT,"Still not found: only countries are understood after the comma. Typing Paris offers Paris, Texas as a choice"
+V4,2026-12-18,known-3,Missing country code name,Real search: San Jose,KNOWN LIMIT,"Open-Meteo gives no country name for San Jose, Tinian, so it shows the code MP (Northern Mariana Islands)"
+V4,2026-12-18,1,Open by double-clicking index.html,Not run (the test browser cannot load local scripts),NOT TESTED,Owner to check in Chrome or Edge

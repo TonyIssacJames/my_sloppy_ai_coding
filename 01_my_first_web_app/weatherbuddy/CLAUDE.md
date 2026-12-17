@@ -2,7 +2,7 @@
 
 Weather Buddy is a beginner's first web app. Type a city and see today's weather, what to wear, and whether to take an umbrella or a raincoat.
 
-**Status:** V1, V2 and V3 built and tested in the browser (2026-12-18). All PRD features done. Update this line whenever a version is finished.
+**Status:** V1–V4 built and tested in the browser (2026-12-18). All PRD features done. Update this line whenever a version is finished.
 
 ## Read these first
 Each fact lives in one file. This file covers only **how** to build. It doesn't repeat the other two.
@@ -33,6 +33,13 @@ The PRD's Data section says what data is used. This section says where to get it
    - The search only understands a city name. For "City, Country", search the text before the first comma, and treat the text after the last comma as the country.
    - Ask for 10 matches. With a country, pick the first match whose `country` or `country_code` equals it (ignoring case), or whose code matches the nickname table in `app.js` ("USA" → `us`, "UK" → `gb`). If none matches, show "not found in that country". Never show a city from another country. Without a country, use the first match.
    - The search is fuzzy, so it may return a near-match with a different name ("test" → "Blukbuk, Indonesia"). Always show the found city and country, so the user can see what was matched.
+   - **"Did you mean" (F11).** Open-Meteo has no spelling correction, so the app builds its own:
+     - **Trust the first search** if a result's name equals what was typed (ignoring case, accents and spaces), it's in the typed country, and it has a population of 100,000 or more. Then there are no extra requests.
+     - **Otherwise, search variants in parallel:** the first 3, 4 and 5 letters; the name with each single letter removed; the name with a space inserted at each position (when it has no spaces); and the new name from the renamed-cities table in `app.js`. Ignore requests that fail. Only if all of them fail, report the error as usual.
+     - **Keep candidates** within an edit distance of `max(2, length ÷ 3)` that are in the typed country, if one was given.
+     - **Score** = 2 × edit distance − log10(population). Lowest wins, so a much bigger city beats a tiny exact-name village.
+     - **Show the winner** with a "No exact match" note when its name differs from what was typed, plus the next 3 as clickable choices. If nothing is close enough, show the usual "not found" message.
+   - **Flags (F12):** load `https://flagcdn.com/w20/<code>.png` (lowercase two-letter code), because Windows can't display flag emoji. Always show the country name as text too, so it still reads correctly if the image fails.
    - Encode the city name with `encodeURIComponent`, so names like "São Paulo" and "New York" work.
    - An unknown city is **not** reported as an error. The reply simply has no `results` list, so check for that and show the "city not found" message.
 2. **Forecast:** `https://api.open-meteo.com/v1/forecast?latitude=..&longitude=..&timezone=auto&forecast_days=7` with:

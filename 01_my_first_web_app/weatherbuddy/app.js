@@ -1,4 +1,4 @@
-// Weather Buddy — Version 3 (F1 to F10 in PRD.md)
+// Weather Buddy — Version 4 (F1 to F12 in PRD.md)
 // Plain JavaScript, no libraries. It works when index.html is opened by double-click.
 
 // =====================================================================
@@ -112,12 +112,35 @@ const COUNTRY_NICKNAMES = {
 };
 
 // =====================================================================
+// RENAMED CITIES (F11): old or English names that Open-Meteo doesn't know,
+// mapped to the name it does know. Keys are lowercase with no spaces or accents.
+// Add more if you find one that fails.
+// =====================================================================
+const RENAMED_CITIES = {
+  "bangalore": "Bengaluru", "bombay": "Mumbai", "madras": "Chennai",
+  "calcutta": "Kolkata", "poona": "Pune", "mysore": "Mysuru",
+  "baroda": "Vadodara", "trivandrum": "Thiruvananthapuram", "gurgaon": "Gurugram",
+  "peking": "Beijing", "canton": "Guangzhou", "saigon": "Ho Chi Minh City",
+  "rangoon": "Yangon", "kiev": "Kyiv", "constantinople": "Istanbul",
+  "leningrad": "Saint Petersburg", "stpetersburg": "Saint Petersburg"
+};
+
+// =====================================================================
+// SEARCH TUNING (F11): when to trust the first answer, and how much to suggest.
+// =====================================================================
+const SEARCH_TUNING = {
+  trustPopulation: 100000,  // an exact-name match this big is trusted without extra searches
+  maxAlternatives: 3,       // how many "Not the one you meant?" choices to show
+  maxLengthForVariants: 20  // longer names skip letter-by-letter guessing (too many requests)
+};
+
+// =====================================================================
 // FRIENDLY MESSAGES (F4): the only error text the user ever sees.
 // =====================================================================
 const MESSAGES = {
   empty:       "Please type a city name first.",
-  notFound:    (city) => `Hmm, I couldn't find a city called "${city}". Check the spelling, or try just the city name (for example: Madrid).`,
-  notInCountry: (city, country) => `Hmm, I couldn't find "${city}" in ${country}. Check the spelling, or try another name for the city (for example: Bengaluru instead of Bangalore).`,
+  notFound:    (city) => `Hmm, I couldn't find a city called "${city}", or anything close to it. Check the spelling, or try just the city name (for example: Madrid).`,
+  notInCountry: (city, country) => `Hmm, I couldn't find "${city}", or anything close to it, in ${country}. Check the spelling, or try just the city name.`,
   offline:     "I can't reach the internet. Please check your connection and try again.",
   serviceDown: "The weather service isn't answering right now. Please try again in a minute.",
   loading:     "Loading…",
@@ -141,7 +164,7 @@ const FORECAST_URL  = "https://api.open-meteo.com/v1/forecast";
 // What the page is currently showing. Kept so the °C/°F switch can redraw
 // the page without asking Open-Meteo again.
 let currentUnit = "C";   // "C" or "F"; °C is the default (F7)
-let lastResult = null;   // { label, weather } from the last successful search
+let lastResult = null;   // { place, weather } from the last successful search
 
 // Grab the parts of the page we update. "$" is just a short name for "find by id".
 const $ = (id) => document.getElementById(id);
@@ -202,36 +225,150 @@ function isInCountry(place, typedCountry) {
          COUNTRY_NICKNAMES[typed] === code;
 }
 
-// F1: turn "City" or "City, Country" into a place with coordinates.
+// ---------------------------------------------------------------------
+// "Did you mean" helpers (F11)
+// ---------------------------------------------------------------------
+
+// Make names comparable: "São José" and "sanjose" both become "saojose"/"sanjose".
+// Removes accents, spaces, dashes and capitals.
+function normalizeName(name) {
+  return (name || "")
+    .normalize("NFD").replace(/\p{M}/gu, "")   // "ã" -> "a"
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, "");            // drop spaces and punctuation
+}
+
+// Edit distance: how many single-letter changes turn one word into another.
+// "pares" -> "paris" is 1 (change e to i). "mandrid" -> "madrid" is 1 (remove n).
+function editDistance(a, b) {
+  let previous = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const current = [i];
+    for (let j = 1; j <= b.length; j++) {
+      const change = a[i - 1] === b[j - 1] ? 0 : 1;
+      current.push(Math.min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + change));
+    }
+    previous = current;
+  }
+  return previous[b.length];
+}
+
+// Guesses at what was meant, to send to Open-Meteo as extra searches.
+// "Pares" -> "Par", "Pare", "ares", "Pres", ... "Pa res", ...
+function spellingVariants(city) {
+  const variants = new Set([city]);
+  for (const n of [3, 4, 5]) {
+    if (city.length > n) variants.add(city.slice(0, n));        // first letters: "Mandrid" -> "Man", "Mand", "Mandr"
+  }
+  if (city.length <= SEARCH_TUNING.maxLengthForVariants) {
+    for (let i = 0; i < city.length; i++) {
+      variants.add(city.slice(0, i) + city.slice(i + 1));         // one letter removed: "Mandrid" -> "Madrid"
+    }
+    if (!city.includes(" ")) {
+      for (let i = 2; i < city.length - 1; i++) {
+        variants.add(city.slice(0, i) + " " + city.slice(i));     // a space added: "SanJose" -> "San Jose"
+      }
+    }
+  }
+  const newName = RENAMED_CITIES[normalizeName(city)];
+  if (newName) variants.add(newName);                             // old name: "Bangalore" -> "Bengaluru"
+  return [...variants].filter((v) => v.trim().length >= 2);
+}
+
+// Run many searches at once and pool every result (each place only once).
+// A failed search is skipped; only if ALL of them fail is it reported.
+async function searchManyNames(names) {
+  const urls = names.map((name) =>
+    `${GEOCODING_URL}?name=${encodeURIComponent(name)}&count=10&language=en&format=json`);
+  const replies = await Promise.allSettled(urls.map(fetchJson));
+  if (replies.every((reply) => reply.status === "rejected")) throw replies[0].reason;
+
+  const byId = new Map();
+  for (const reply of replies) {
+    if (reply.status !== "fulfilled") continue;
+    for (const place of reply.value.results || []) byId.set(place.id, place);
+  }
+  return [...byId.values()];
+}
+
+// How far a place's name is from what was typed (counting old city names as a match).
+function nameDistance(place, typedCity) {
+  const name = normalizeName(place.name);
+  let distance = editDistance(normalizeName(typedCity), name);
+  const newName = RENAMED_CITIES[normalizeName(typedCity)];
+  if (newName) distance = Math.min(distance, editDistance(normalizeName(newName), name));
+  return distance;
+}
+
+// Lower is better: close spelling first, then bigger cities.
+// Each letter wrong costs 2 points; each x10 in population saves 1 point. So a city
+// 100 times bigger is worth one extra typo: Paris (2 million) beats the village "Pares" (575).
+function matchScore(place, typedCity) {
+  return 2 * nameDistance(place, typedCity) - Math.log10((place.population || 0) + 1);
+}
+
+// Turn an Open-Meteo result into the place object the rest of the app uses.
+function toPlace(result) {
+  return {
+    name: result.name,
+    region: result.admin1 && result.admin1 !== result.name ? result.admin1 : "",
+    country: result.country || (result.country_code || "").toUpperCase(),
+    countryCode: (result.country_code || "").toLowerCase(),
+    latitude: result.latitude,
+    longitude: result.longitude
+  };
+}
+
+// F1 + F11: turn "City" or "City, Country" into a place with coordinates.
+// Returns the best place, plus "correctedFrom" (if the name differs from what was typed)
+// and up to 3 "alternatives" the user can click instead.
 async function findCity(searchText) {
   const { city, country } = splitCityAndCountry(searchText);
+  const inTypedCountry = (result) => !country || isInCountry(result, country);
 
-  // encodeURIComponent makes names like "São Paulo" or "New York" safe to put in a URL.
-  // We ask for 10 matches because many cities share a name (San Jose is in the USA,
-  // Costa Rica and the Philippines), and the typed country tells us which one is meant.
-  const url = `${GEOCODING_URL}?name=${encodeURIComponent(city)}&count=10&language=en&format=json`;
-  const data = await fetchJson(url);
+  // Step 1: the normal search. encodeURIComponent makes "São Paulo" safe in a URL.
+  const data = await fetchJson(
+    `${GEOCODING_URL}?name=${encodeURIComponent(city)}&count=10&language=en&format=json`);
+  const firstResults = (data.results || []).filter(inTypedCountry);
 
-  // Open-Meteo doesn't report "not found" as an error: the reply just has no "results" list.
-  if (!data.results || data.results.length === 0) {
-    throw new WeatherError("notFound", `No results for "${city}"`);
+  // Step 2: if there's an exact-name match that is a real city (100,000+ people),
+  // trust it. Other places with the same name are offered as alternatives.
+  const exact = firstResults.filter((r) => normalizeName(r.name) === normalizeName(city));
+  const trusted = exact.find((r) => (r.population || 0) >= SEARCH_TUNING.trustPopulation);
+  if (trusted) {
+    return {
+      ...toPlace(trusted),
+      correctedFrom: null,
+      alternatives: exact.filter((r) => r !== trusted).slice(0, SEARCH_TUNING.maxAlternatives).map(toPlace)
+    };
   }
 
-  let place = data.results[0]; // no country typed: the best match comes first
-  if (country) {
-    place = data.results.find((result) => isInCountry(result, country));
-    if (!place) {
+  // Step 3: no confident match, so search for spelling variants and rank everything.
+  const pool = await searchManyNames(spellingVariants(city));
+  const maxDistance = Math.max(2, Math.floor(normalizeName(city).length / 3));
+  const ranked = pool
+    .filter(inTypedCountry)
+    .filter((r) => nameDistance(r, city) <= maxDistance)
+    .sort((a, b) => matchScore(a, city) - matchScore(b, city));
+
+  if (ranked.length === 0) {
+    // Nothing close enough to suggest.
+    if (country) {
       // Never show a city from the wrong country: say so instead.
       const error = new WeatherError("notInCountry", `No "${city}" in "${country}"`);
       error.searchCity = city;
       error.searchCountry = country;
       throw error;
     }
+    throw new WeatherError("notFound", `No results for "${city}"`);
   }
+
+  const best = ranked[0];
+  const isDifferentName = normalizeName(best.name) !== normalizeName(city);
   return {
-    label: place.country ? `${place.name}, ${place.country}` : place.name,
-    latitude: place.latitude,
-    longitude: place.longitude
+    ...toPlace(best),
+    correctedFrom: isDifferentName ? city : null,
+    alternatives: ranked.slice(1, 1 + SEARCH_TUNING.maxAlternatives).map(toPlace)
   };
 }
 
@@ -245,7 +382,8 @@ function findMyLocation() {
     }
     navigator.geolocation.getCurrentPosition(
       (position) => resolve({
-        label: "📍 Your location", // Open-Meteo can't turn coordinates into a town name
+        name: "📍 Your location", // Open-Meteo can't turn coordinates into a town or country
+        alternatives: [],
         latitude: position.coords.latitude,
         longitude: position.coords.longitude
       }),
@@ -514,16 +652,68 @@ function showForecast(daily) {
   });
 }
 
+// F12: a small flag picture for a two-letter country code, e.g. "fr".
+// Pictures are used because Windows can't draw flag emoji.
+function flagImage(countryCode) {
+  if (!/^[a-z]{2}$/.test(countryCode || "")) return null;
+  const img = document.createElement("img");
+  img.className = "flag";
+  img.src = `https://flagcdn.com/w20/${countryCode}.png`;
+  img.srcset = `https://flagcdn.com/w40/${countryCode}.png 2x`;  // sharper on high-resolution screens
+  img.alt = ""; // the country name is always written next to it
+  img.width = 20;
+  img.height = 15;
+  return img;
+}
+
+// F12: "San Jose, California, 🇺🇸 United States" as page elements (text + flag picture).
+function placeNodes(place) {
+  if (!place.country) return [place.name]; // "📍 Your location" has no country
+  const start = place.region ? `${place.name}, ${place.region}, ` : `${place.name}, `;
+  const flag = flagImage(place.countryCode);
+  return flag ? [start, flag, ` ${place.country}`] : [start + place.country];
+}
+
+// "City, Country" text to type into the search box for a place.
+function placeSearchText(place) {
+  return place.country ? `${place.name}, ${place.country}` : place.name;
+}
+
+// F11: the "closest match" note and the "Not the one you meant?" choices.
+function showMatchInfo(place) {
+  const note = $("match-note");
+  note.textContent = "";
+  note.hidden = !place.correctedFrom;
+  if (place.correctedFrom) {
+    note.append(`🔎 No exact match for "${place.correctedFrom}". Showing the closest: `, ...placeNodes(place));
+  }
+
+  const list = $("alternatives-list");
+  list.textContent = "";
+  const alternatives = place.alternatives || [];
+  $("alternatives").hidden = alternatives.length === 0;
+  for (const alternative of alternatives) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "alternative";
+    button.append(...placeNodes(alternative));
+    button.addEventListener("click", () => chooseAlternative(alternative));
+    list.append(button);
+  }
+}
+
 // Draw the whole result card from the last search. Called after a search,
 // and again whenever the °C/°F switch changes.
 function render() {
   if (!lastResult) return;
-  const { label, weather } = lastResult;
+  const { place, weather } = lastResult;
   const now = weather.current;
   const conditions = getConditions(weather);
   const description = describeWeather(now.weather_code);
 
-  $("place").textContent = label;
+  $("place").textContent = "";
+  $("place").append(...placeNodes(place));
+  showMatchInfo(place);
   $("rain-advice").textContent = pickRainAdvice(conditions);
   showOutfit(pickOutfit(conditions));
   showHourlyRain(weather);
@@ -585,8 +775,9 @@ function loadSetting(key) {
 // Looking up the weather: shared by Search and "Use my location"
 // ---------------------------------------------------------------------
 
-// findPlace is a function that returns { label, latitude, longitude }:
-// either findCity (typed text) or findMyLocation (the device's position).
+// findPlace is a function that returns a place ({ name, country, latitude, longitude, ... }):
+// findCity (typed text), findMyLocation (the device's position) or a clicked suggestion.
+// Returns the place on success, or null if something went wrong.
 async function lookUpWeather(findPlace, waitingMessage) {
   const buttons = [$("search-button"), $("location-button")];
   buttons.forEach((b) => { b.disabled = true; }); // one lookup at a time
@@ -596,12 +787,12 @@ async function lookUpWeather(findPlace, waitingMessage) {
     const place = await findPlace();
     showStatus(MESSAGES.loading, false);
     const weather = await getWeather(place.latitude, place.longitude);
-    lastResult = { label: place.label, weather };
+    lastResult = { place, weather };
     render();
-    return true;
+    return place;
   } catch (error) {
     showError(error);
-    return false;
+    return null;
   } finally {
     buttons.forEach((b) => { b.disabled = false; });
   }
@@ -625,7 +816,18 @@ async function searchCity(cityName) {
     }
   }, MESSAGES.loading);
 
-  if (found) saveSetting(STORAGE_KEYS.lastCity, cityName); // F8: remember it for next time
+  // F8: remember the city that was actually shown (e.g. "Paris, France", not "Pares"),
+  // so next time it loads straight away.
+  if (found) saveSetting(STORAGE_KEYS.lastCity, placeSearchText(found));
+}
+
+// F11: runs when you click one of the "Not the one you meant?" choices.
+// We already know its coordinates, so no new city search is needed.
+async function chooseAlternative(place) {
+  $("city-input").value = placeSearchText(place);
+  const found = await lookUpWeather(
+    async () => ({ ...place, correctedFrom: null, alternatives: [] }), MESSAGES.loading);
+  if (found) saveSetting(STORAGE_KEYS.lastCity, placeSearchText(found));
 }
 
 function handleSearch(event) {
