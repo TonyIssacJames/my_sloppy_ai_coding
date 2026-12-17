@@ -22,7 +22,7 @@ Decimals belong to the band below the next boundary: for example, 24.6 °C count
 |---|---|
 | Today's rain chance is 40% or more, and wind is 30 km/h or less | ☂️ umbrella |
 | Today's rain chance is 40% or more, and wind is over 30 km/h | 🧥 raincoat instead of an umbrella |
-| The weather code shows snow | 🥾 waterproof boots |
+| Snow: Open-Meteo weather codes 71–77 or 85–86 | 🥾 waterproof boots |
 | Wind over 30 km/h, and the rain chance is below 40% | 🧥 windbreaker |
 | UV index of 6 or more | 🕶️ sunglasses, 🧢 cap |
 
