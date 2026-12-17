@@ -1,14 +1,67 @@
-// Weather Buddy — Version 1 (F1 to F4 in PRD.md)
+// Weather Buddy — Version 2 (F1 to F7 in PRD.md)
 // Plain JavaScript, no libraries. It works when index.html is opened by double-click.
 
 // =====================================================================
-// RAIN RULES: mirror the rain rows of OUTFIT_RULES.md.
-// Change these numbers to tune the advice, and keep OUTFIT_RULES.md in step.
+// OUTFIT RULES: a copy of OUTFIT_RULES.md, written as data.
+// To tune the advice, change the numbers or items here, and keep OUTFIT_RULES.md in step.
+// All temperatures are the "feels like" temperature in °C.
 // =====================================================================
-const RAIN_RULES = {
+
+// Thresholds for the add-ons (Step B) and the rain line
+const OUTFIT_THRESHOLDS = {
   rainChanceAtLeast: 40, // % chance today: at or above this, you need rain gear
-  windyOverKmh: 30       // km/h: above this an umbrella is useless, so wear a raincoat
+  windyOverKmh: 30,      // km/h: above this an umbrella is useless, so wear a raincoat
+  uvAtLeast: 6           // UV index: at or above this, bring sunglasses and a cap
 };
+
+// Step A: base outfit. The bands are checked from top to bottom, and the first one whose
+// minimum the feels-like temperature reaches is used. Because the check is "at least",
+// decimals fall into the lower band: 24.6 °C is below 25, so it counts as "18 to 24 °C".
+// "key" says which part of the body an item covers. It stops the same thing appearing twice.
+const OUTFIT_BANDS = [
+  { minFeelsLike: 25, items: [          // 25 °C or more
+    { key: "top",   emoji: "👕", name: "T-shirt" },
+    { key: "legs",  emoji: "🩳", name: "Shorts" },
+    { key: "shoes", emoji: "👟", name: "Trainers" }
+  ]},
+  { minFeelsLike: 18, items: [          // 18 to 24 °C
+    { key: "top",  emoji: "👕", name: "T-shirt or polo" },
+    { key: "legs", emoji: "👖", name: "Light trousers or chinos" }
+  ]},
+  { minFeelsLike: 12, items: [          // 12 to 17 °C
+    { key: "top",  emoji: "👔", name: "Long-sleeve shirt or light sweater" },
+    { key: "legs", emoji: "👖", name: "Jeans" }
+  ]},
+  { minFeelsLike: 5, items: [           // 5 to 11 °C
+    { key: "outer", emoji: "🧥", name: "Jacket" },
+    { key: "top",   emoji: "🧶", name: "Sweater" },
+    { key: "legs",  emoji: "👖", name: "Jeans" }
+  ]},
+  { minFeelsLike: 0, items: [           // 0 to 4 °C
+    { key: "outer", emoji: "🧥", name: "Warm coat" },
+    { key: "neck",  emoji: "🧣", name: "Scarf" }
+  ]},
+  { minFeelsLike: -Infinity, items: [   // below 0 °C
+    { key: "outer", emoji: "🧥", name: "Heavy coat" },
+    { key: "neck",  emoji: "🧣", name: "Scarf" },
+    { key: "hands", emoji: "🧤", name: "Gloves" },
+    { key: "head",  emoji: "🧢", name: "Warm hat" },
+    { key: "boots", emoji: "🥾", name: "Boots" }
+  ]}
+];
+
+// Step B: add-ons, added on top of the base outfit when their condition applies
+const OUTFIT_ADDONS = {
+  umbrella:    { key: "umbrella",    emoji: "☂️", name: "Umbrella" },
+  raincoat:    { key: "raincoat",    emoji: "🧥", name: "Raincoat" },
+  snowBoots:   { key: "boots",       emoji: "🥾", name: "Waterproof boots" },
+  windbreaker: { key: "windbreaker", emoji: "🧥", name: "Windbreaker" },
+  sunglasses:  { key: "sunglasses",  emoji: "🕶️", name: "Sunglasses" },
+  cap:         { key: "cap",         emoji: "🧢", name: "Cap" }
+};
+
+// Open-Meteo weather codes that mean snow (OUTFIT_RULES.md, Step B)
+const SNOW_CODES = [71, 73, 75, 77, 85, 86];
 
 // =====================================================================
 // WEATHER CODES: Open-Meteo sends a number. This table turns it into words and an emoji.
@@ -57,6 +110,11 @@ const MESSAGES = {
 
 const GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search";
 const FORECAST_URL  = "https://api.open-meteo.com/v1/forecast";
+
+// What the page is currently showing. Kept so the °C/°F switch can redraw
+// the page without asking Open-Meteo again.
+let currentUnit = "C";   // "C" or "F"; °C is the default (F7)
+let lastResult = null;   // { label, weather } from the last successful search
 
 // Grab the parts of the page we update. "$" is just a short name for "find by id".
 const $ = (id) => document.getElementById(id);
@@ -115,7 +173,7 @@ async function findCity(cityName) {
   };
 }
 
-// F2: get the weather for a place. Asks for °C and km/h (Open-Meteo's defaults).
+// F2 and F6: get the weather for a place. Asks for °C and km/h (Open-Meteo's defaults).
 async function getWeather(latitude, longitude) {
   const url = `${FORECAST_URL}?latitude=${latitude}&longitude=${longitude}` +
     "&timezone=auto&forecast_days=7" +
@@ -124,7 +182,7 @@ async function getWeather(latitude, longitude) {
   const data = await fetchJson(url);
 
   // If the parts we rely on are missing, treat it as the service misbehaving.
-  if (!data.current || !data.daily) {
+  if (!data.current || !data.daily || !Array.isArray(data.daily.time)) {
     throw new WeatherError("serviceDown", "Forecast reply is missing 'current' or 'daily'");
   }
   return data;
@@ -134,27 +192,104 @@ async function getWeather(latitude, longitude) {
 // Decisions
 // ---------------------------------------------------------------------
 
-// F3: decide the rain advice, following the "Rain line" in OUTFIT_RULES.md.
-// "Wind" is the current wind speed or gusts, whichever is higher.
-function pickRainAdvice(rainChance, windSpeed, windGusts) {
-  if (rainChance === null || rainChance === undefined) {
+function isMissing(value) {
+  return value === null || value === undefined;
+}
+
+// Collect the few numbers the advice depends on, all in one place.
+// "Wind" is the current wind speed or gusts, whichever is higher (OUTFIT_RULES.md).
+function getConditions(weather) {
+  const now = weather.current;
+  const today = 0; // index 0 of every daily list is today
+  return {
+    feelsLike:  now.apparent_temperature,
+    rainChance: weather.daily.precipitation_probability_max[today],
+    wind:       Math.max(now.wind_speed_10m || 0, now.wind_gusts_10m || 0),
+    // Snow counts if it is snowing now OR snow is expected at some point today.
+    isSnow:     SNOW_CODES.includes(now.weather_code) ||
+                SNOW_CODES.includes(weather.daily.weather_code[today]),
+    uvMax:      weather.daily.uv_index_max[today] // the day's highest UV value
+  };
+}
+
+// The rain and wind tests are shared by the rain line (F3) and the outfit (F5).
+function isRainy(conditions) {
+  return !isMissing(conditions.rainChance) &&
+         conditions.rainChance >= OUTFIT_THRESHOLDS.rainChanceAtLeast;
+}
+
+function isWindy(conditions) {
+  return conditions.wind > OUTFIT_THRESHOLDS.windyOverKmh;
+}
+
+// F3: the one-line rain advice ("Rain line" in OUTFIT_RULES.md).
+function pickRainAdvice(conditions) {
+  if (isMissing(conditions.rainChance)) {
     return "🤷 No rain forecast available for today";
   }
-
-  const wind = Math.max(windSpeed || 0, windGusts || 0);
-
-  if (rainChance >= RAIN_RULES.rainChanceAtLeast) {
-    if (wind > RAIN_RULES.windyOverKmh) {
-      return "🧥 Wear a raincoat, it's too windy for an umbrella";
-    }
-    return "☂️ Take an umbrella";
+  if (isRainy(conditions)) {
+    return isWindy(conditions)
+      ? "🧥 Wear a raincoat, it's too windy for an umbrella"
+      : "☂️ Take an umbrella";
   }
   return "😎 No rain gear needed today";
+}
+
+// F5 Step A: the base outfit for the feels-like temperature.
+function pickBaseOutfit(feelsLike) {
+  return OUTFIT_BANDS.find((band) => feelsLike >= band.minFeelsLike).items;
+}
+
+// F5 Step B: every add-on whose condition applies.
+function pickAddOns(conditions) {
+  const rainy = isRainy(conditions);
+  const windy = isWindy(conditions);
+  const addOns = [];
+
+  if (rainy && !windy) addOns.push(OUTFIT_ADDONS.umbrella);
+  if (rainy && windy)  addOns.push(OUTFIT_ADDONS.raincoat);
+  if (conditions.isSnow) addOns.push(OUTFIT_ADDONS.snowBoots);
+  if (windy && !rainy) addOns.push(OUTFIT_ADDONS.windbreaker);
+  if (!isMissing(conditions.uvMax) && conditions.uvMax >= OUTFIT_THRESHOLDS.uvAtLeast) {
+    addOns.push(OUTFIT_ADDONS.sunglasses, OUTFIT_ADDONS.cap);
+  }
+  return addOns;
+}
+
+// F5: the full outfit = base + add-ons, without duplicates.
+// If two items share a key (e.g. "Boots" and "Waterproof boots"), the first one is kept.
+function pickOutfit(conditions) {
+  const outfit = [];
+  for (const item of [...pickBaseOutfit(conditions.feelsLike), ...pickAddOns(conditions)]) {
+    const alreadyThere = outfit.some((chosen) => chosen.key === item.key);
+    if (!alreadyThere) outfit.push(item);
+  }
+  return outfit;
 }
 
 // Look up the words and emoji for a weather code, with a fallback for unknown codes.
 function describeWeather(code) {
   return WEATHER_CODES[code] || { text: "Unknown conditions", emoji: "🌡️" };
+}
+
+// ---------------------------------------------------------------------
+// Formatting
+// ---------------------------------------------------------------------
+
+// F7: show a temperature in the chosen unit. Convert the EXACT value first, then round,
+// so 20 °C always shows as 68 °F and switching back always gives the original number.
+function formatTemp(celsius) {
+  if (isMissing(celsius)) return "–";
+  const value = currentUnit === "F" ? celsius * 9 / 5 + 32 : celsius;
+  return `${Math.round(value)} °${currentUnit}`;
+}
+
+// "2026-12-18" -> "Today" for the first day, then "Sat", "Sun", ...
+// The date is built from its parts so the day name is never shifted by time zones.
+function dayName(isoDate, index) {
+  if (index === 0) return "Today";
+  const [year, month, day] = isoDate.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString("en-GB", { weekday: "short" });
 }
 
 // ---------------------------------------------------------------------
@@ -184,29 +319,92 @@ function showError(error) {
   showStatus(message, true);
 }
 
-// Round for display only. Later, °F will be converted from the exact value first, then rounded.
-function round(value) {
-  return Math.round(value);
+// F5: one chip per item, icon first, then the name.
+function showOutfit(items) {
+  const list = $("outfit");
+  list.textContent = ""; // clear the previous city's outfit
+  for (const item of items) {
+    const li = document.createElement("li");
+    const icon = document.createElement("span");
+    icon.className = "outfit-icon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = item.emoji;
+    li.append(icon, item.name);
+    list.append(li);
+  }
 }
 
-function showWeather(placeLabel, weather) {
+// F6: one row per day: day name, weather icon, low and high.
+function showForecast(daily) {
+  const list = $("forecast");
+  list.textContent = "";
+  daily.time.forEach((date, i) => {
+    const li = document.createElement("li");
+
+    const day = document.createElement("span");
+    day.className = "forecast-day";
+    day.textContent = dayName(date, i);
+
+    const description = describeWeather(daily.weather_code[i]);
+    const icon = document.createElement("span");
+    icon.className = "forecast-icon";
+    icon.title = description.text;
+    icon.textContent = description.emoji;
+
+    const temps = document.createElement("span");
+    temps.className = "forecast-temps";
+    const low = document.createElement("span");
+    low.className = "forecast-low";
+    low.textContent = `Low ${formatTemp(daily.temperature_2m_min[i])}`;
+    const high = document.createElement("span");
+    high.className = "forecast-high";
+    high.textContent = `High ${formatTemp(daily.temperature_2m_max[i])}`;
+    temps.append(low, " · ", high);
+
+    li.append(day, icon, temps);
+    list.append(li);
+  });
+}
+
+// Draw the whole result card from the last search. Called after a search,
+// and again whenever the °C/°F switch changes.
+function render() {
+  if (!lastResult) return;
+  const { label, weather } = lastResult;
   const now = weather.current;
-  const todayRainChance = weather.daily.precipitation_probability_max[0]; // index 0 = today
+  const conditions = getConditions(weather);
   const description = describeWeather(now.weather_code);
 
-  $("place").textContent = placeLabel;
-  $("rain-advice").textContent = pickRainAdvice(todayRainChance, now.wind_speed_10m, now.wind_gusts_10m);
+  $("place").textContent = label;
+  $("rain-advice").textContent = pickRainAdvice(conditions);
+  showOutfit(pickOutfit(conditions));
+
   $("condition-emoji").textContent = description.emoji;
   $("condition-text").textContent = description.text;
-  $("temperature").textContent = `${round(now.temperature_2m)} °C`;
-  $("feels-like").textContent = `${round(now.apparent_temperature)} °C`;
-  $("humidity").textContent = `${round(now.relative_humidity_2m)} %`;
-  $("wind").textContent = `${round(now.wind_speed_10m)} km/h (gusts ${round(now.wind_gusts_10m)})`;
+  $("temperature").textContent = formatTemp(now.temperature_2m);
+  $("feels-like").textContent = formatTemp(now.apparent_temperature);
+  $("humidity").textContent = `${Math.round(now.relative_humidity_2m)} %`;
+  // Wind stays in km/h in both units: the PRD only asks for temperatures to switch.
+  $("wind").textContent = `${Math.round(now.wind_speed_10m)} km/h (gusts ${Math.round(now.wind_gusts_10m)})`;
   $("rain-chance").textContent =
-    todayRainChance === null || todayRainChance === undefined ? "Not available" : `${todayRainChance} %`;
+    isMissing(conditions.rainChance) ? "Not available" : `${conditions.rainChance} %`;
+
+  showForecast(weather.daily);
 
   hideStatus();
   $("result").hidden = false;
+}
+
+// F7: switch units and redraw. No new request to Open-Meteo is needed.
+function setUnit(unit) {
+  currentUnit = unit;
+  for (const [id, value] of [["unit-c", "C"], ["unit-f", "F"]]) {
+    const button = $(id);
+    const isActive = value === unit;
+    button.classList.toggle("active", isActive);
+    button.setAttribute("aria-pressed", String(isActive));
+  }
+  render();
 }
 
 // ---------------------------------------------------------------------
@@ -230,7 +428,8 @@ async function handleSearch(event) {
   try {
     const place = await findCity(cityName);
     const weather = await getWeather(place.latitude, place.longitude);
-    showWeather(place.label, weather);
+    lastResult = { label: place.label, weather };
+    render();
   } catch (error) {
     error.city = cityName; // lets the "not found" message repeat what was typed
     showError(error);
@@ -240,3 +439,5 @@ async function handleSearch(event) {
 }
 
 $("search-form").addEventListener("submit", handleSearch);
+$("unit-c").addEventListener("click", () => setUnit("C"));
+$("unit-f").addEventListener("click", () => setUnit("F"));

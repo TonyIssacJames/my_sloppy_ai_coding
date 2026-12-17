@@ -26,10 +26,23 @@
 
     <!-- The answer. Hidden until a search succeeds. -->
     <section id="result" class="result" hidden>
-      <h2 id="place"></h2>
+      <div class="result-header">
+        <h2 id="place"></h2>
+        <!-- F7: °C / °F switch. °C is the default. -->
+        <div class="units" role="group" aria-label="Temperature unit">
+          <button type="button" id="unit-c" class="unit active" aria-pressed="true">°C</button>
+          <button type="button" id="unit-f" class="unit" aria-pressed="false">°F</button>
+        </div>
+      </div>
 
       <!-- F3: the rain advice comes first, because it's the answer you came for -->
       <p id="rain-advice" class="advice"></p>
+
+      <!-- F5: what to wear, each item with an icon -->
+      <h3 class="section-title">What to wear</h3>
+      <ul id="outfit" class="outfit"></ul>
+
+      <h3 class="section-title">Right now</h3>
 
       <!-- F2: current weather -->
       <div class="now">
@@ -46,6 +59,10 @@
         <div><dt>Wind</dt><dd id="wind"></dd></div>
         <div><dt>Chance of rain today</dt><dd id="rain-chance"></dd></div>
       </dl>
+
+      <!-- F6: 7-day forecast, one row per day with its low and high -->
+      <h3 class="section-title">Next 7 days</h3>
+      <ol id="forecast" class="forecast"></ol>
     </section>
 
     <footer>Weather data from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></footer>

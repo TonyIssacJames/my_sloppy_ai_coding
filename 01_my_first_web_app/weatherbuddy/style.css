@@ -108,6 +108,7 @@ header h1 {
 
 .result h2 {
   margin: 0 0 12px;
+  line-height: 1.3;
   font-size: 1.3rem;
 }
 
@@ -166,6 +167,109 @@ header h1 {
 .details dd {
   margin: 0;
   font-weight: 600;
+}
+
+/* ----- Place name with the °C / °F switch beside it ----- */
+.result-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.units {
+  display: flex;
+  flex-shrink: 0;
+  border: 2px solid #c9d8e6;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.unit {
+  padding: 4px 12px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.unit.active {
+  color: #fff;
+  background: var(--accent);
+}
+
+.section-title {
+  margin: 20px 0 8px;
+  font-size: 0.95rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+/* ----- Outfit: one chip per item, icon then name ----- */
+.outfit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.outfit li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: var(--bg);
+  border-radius: 999px;
+}
+
+.outfit-icon {
+  font-size: 1.4rem;
+}
+
+/* ----- 7-day forecast: one row per day ----- */
+.forecast {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.forecast li {
+  display: grid;
+  grid-template-columns: 4.5em 2em 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 4px;
+  border-bottom: 1px solid #e3ecf4;
+}
+
+.forecast li:last-child {
+  border-bottom: none;
+}
+
+.forecast-day {
+  font-weight: 600;
+}
+
+.forecast-icon {
+  font-size: 1.4rem;
+  text-align: center;
+}
+
+.forecast-temps {
+  text-align: right;
+}
+
+.forecast-low {
+  color: var(--muted);
+}
+
+.forecast-high {
+  font-weight: 700;
 }
 
 footer {

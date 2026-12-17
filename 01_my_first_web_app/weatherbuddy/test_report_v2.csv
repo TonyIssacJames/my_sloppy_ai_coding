@@ -1,0 +1,16 @@
+﻿version,test_date,test_id,test,method,result,details
+V2,2026-12-18,1,Open by double-clicking index.html,Not run (the test browser cannot load local scripts),NOT TESTED,Owner to check by hand: double-click index.html and search a city
+V2,2026-12-18,2,Search London,Real search in browser (local test server),PASS,"London, United Kingdom; 10 °C, feels like 7 °C; humidity 80 %; wind 15 km/h (gusts 33); rain chance 31 %"
+V2,2026-12-18,3,Rain advice,Real search: Oslo; rule checks with made-up values,PASS,"Oslo 43 % rain, calm: ""Take an umbrella""; 60 % rain + 40 km/h: raincoat"
+V2,2026-12-18,4,Search Xyzqwerty,Real search in browser,PASS,"Friendly ""couldn't find that city"" message; result card hidden"
+V2,2026-12-18,5,No internet,Simulated (network calls forced to fail),PASS,"Friendly ""check your connection"" message; Wi-Fi was not actually turned off"
+V2,2026-12-18,6,7-day forecast,Real search: Dubai; compared with Open-Meteo's own figures,PASS,"7 rows, each with day name, icon, low and high; all values match Open-Meteo after rounding (e.g. 17.8 / 30.1 shown as 18 / 30)"
+V2,2026-12-18,7,°C / °F switch,Clicked the switch in browser (Dubai),PASS,"All 16 temperatures switched to °F (21 °C to 69 °F); back to °C gave identical values; wind stayed in km/h; formula check 20 °C = 68 °F"
+V2,2026-12-18,8a,Outfit - feels like 3 °C,Rule check with made-up values,PASS,Warm coat and scarf
+V2,2026-12-18,8b,Outfit - feels like 27 °C,Rule check with made-up values,PASS,"T-shirt, shorts and trainers"
+V2,2026-12-18,8c,Outfit - 60 % rain and 40 km/h wind,Rule check with made-up values,PASS,"Raincoat, no umbrella"
+V2,2026-12-18,8d,Outfit - band boundaries,Rule check with made-up values,PASS,"24.6 °C in 18-24 band; 25 °C in 25+ band; 11.9 °C in 5-11 band; 0 °C in 0-4 band; -0.5 °C in below-0 band"
+V2,2026-12-18,8e,Outfit - add-ons,Rule check with made-up values,PASS,"40 % rain + 30 km/h gives umbrella; dry + 31 km/h gives windbreaker; snow at 2 °C adds waterproof boots; snow below 0 °C does not add a second pair; UV 6 adds sunglasses and cap; UV 5.9 does not"
+V2,2026-12-18,8f,Outfit - real cities,Real searches: Oslo and Dubai,PASS,"Oslo (feels -2 °C): heavy coat, scarf, gloves, warm hat, boots, umbrella. Dubai (feels 20 °C): T-shirt or polo, light trousers. No sunglasses for Dubai because today's UV was below 6"
+V2,2026-12-18,extra-1,Phone-sized screen,Browser at 375 x 812,PASS,"Layout fits; outfit chips wrap; °C/°F switch stays beside the city name"
+V2,2026-12-18,extra-2,Console errors,Read browser console,PASS,Only the app's own deliberate error logs; no crashes
